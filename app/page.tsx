@@ -1,7 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+const addFavorite = (college: College) => {
+  const saved = JSON.parse(
+    localStorage.getItem("favorites") || "[]"
+  );
 
+  saved.push(college);
+
+  localStorage.setItem(
+    "favorites",
+    JSON.stringify(saved)
+  );
+
+  alert(`${college.name} saved successfully!`);
+};
 interface College {
   id: string;
   name: string;
@@ -9,105 +23,279 @@ interface College {
   fees: number;
   rating: number;
   description: string;
+  imageUrl: string;
 }
 
 export default function Home() {
   const [colleges, setColleges] = useState<College[]>([]);
   const [search, setSearch] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [sortBy, setSortBy] = useState("");
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchColleges = async () => {
-      try {
-        const response = await fetch("/api/colleges");
-        const data = await response.json();
-        setColleges(data);
-      } catch (error) {
-        console.error("Error fetching colleges:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
+  const [currentPage, setCurrentPage] = useState(1);
+  const collegesPerPage = 6;
 
+  useEffect(() => {
     fetchColleges();
   }, []);
 
-  const filteredColleges = colleges.filter((college) =>
-    college.name.toLowerCase().includes(search.toLowerCase())
+  const fetchColleges = async () => {
+    try {
+      const response = await fetch("/api/colleges");
+      const data = await response.json();
+      setColleges(data);
+    } catch (error) {
+      console.error("Error fetching colleges:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredColleges = colleges
+    .filter((college) =>
+      college.name.toLowerCase().includes(search.toLowerCase())
+    )
+    .filter((college) =>
+      locationFilter ? college.location === locationFilter : true
+    )
+    .sort((a, b) => {
+      if (sortBy === "fees-low") return a.fees - b.fees;
+      if (sortBy === "fees-high") return b.fees - a.fees;
+      if (sortBy === "rating-high") return b.rating - a.rating;
+      return 0;
+    });
+
+  const totalPages = Math.ceil(
+    filteredColleges.length / collegesPerPage
+  );
+
+  const paginatedColleges = filteredColleges.slice(
+    (currentPage - 1) * collegesPerPage,
+    currentPage * collegesPerPage
   );
 
   return (
     <main className="min-h-screen bg-gray-100">
-      {/* Header */}
-      <div className="bg-blue-600 text-white py-6 shadow">
+      {/* Hero Section */}
+      <section className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white py-14">
         <div className="max-w-6xl mx-auto px-4">
-          <h1 className="text-4xl font-bold">
+          <h1 className="text-5xl font-bold mb-4">
             College Discovery Platform
           </h1>
-          <p className="mt-2 text-blue-100">
-            Find, compare and explore colleges
+
+          <p className="text-lg mb-6">
+            Explore, compare and discover the best colleges.
           </p>
-        </div>
-      </div>
 
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        {/* Search */}
-        <input
-          type="text"
-          placeholder="Search colleges..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full p-4 border rounded-lg shadow-sm bg-white mb-8"
-        />
-
-        {/* Loading */}
-        {loading && (
-          <div className="text-center text-lg">
-            Loading colleges...
-          </div>
-        )}
-
-        {/* No Results */}
-        {!loading && filteredColleges.length === 0 && (
-          <div className="text-center text-gray-500">
-            No colleges found
-          </div>
-        )}
-
-        {/* College Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredColleges.map((college) => (
-            <div
-              key={college.id}
-              className="bg-white rounded-xl shadow-md p-6 hover:shadow-lg transition"
-            >
-              <h2 className="text-2xl font-bold mb-2">
-                {college.name}
-              </h2>
-
-              <p className="text-black">
-                📍 {college.location}
-              </p>
-
-              <p className="mb-2">
-                💰 Fees: ₹{college.fees.toLocaleString()}
-              </p>
-
-              <p className="mb-3">
-                ⭐ Rating: {college.rating}
-              </p>
-
-              <p className="text-black">
-                {college.description}
-              </p>
-
-              <button className="mt-4 w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700">
-                View Details
+          <div className="flex gap-4">
+            <Link href="/compare">
+              <button className="bg-green-600 hover:bg-green-700 px-6 py-3 rounded-lg font-semibold">
+                Compare Colleges
               </button>
-            </div>
-          ))}
+            </Link>
+
+            <Link href="/favorites">
+              <button className="bg-pink-600 hover:bg-pink-700 px-6 py-3 rounded-lg font-semibold">
+                Favorites
+              </button>
+            </Link>
+          </div>
         </div>
-      </div>
+      </section>
+
+      {/* Statistics */}
+      <section className="max-w-6xl mx-auto px-4 py-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="bg-white p-6 rounded-xl shadow-lg text-center">
+            <h2 className="text-3xl font-bold text-blue-600">
+              {colleges.length}+
+            </h2>
+            <p className="text-gray-700 mt-2">
+              Colleges Available
+            </p>
+          </div>
+
+          <div className="bg-white p-6 rounded-xl shadow-lg text-center">
+            <h2 className="text-3xl font-bold text-green-600">
+              4.5+
+            </h2>
+            <p className="text-gray-700 mt-2">
+              Average Rating
+            </p>
+          </div>
+
+          <div className="bg-white p-6 rounded-xl shadow-lg text-center">
+            <h2 className="text-3xl font-bold text-purple-600">
+              Compare
+            </h2>
+            <p className="text-gray-700 mt-2">
+              Multiple Colleges
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Search + Filters */}
+      <section className="max-w-6xl mx-auto px-4 pb-8">
+        <div className="grid md:grid-cols-3 gap-4 mb-8">
+          <input
+            type="text"
+            placeholder="Search colleges..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="border rounded-lg p-3 bg-white text-black"
+          />
+
+          <select
+            value={locationFilter}
+            onChange={(e) => {
+              setLocationFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="border rounded-lg p-3 bg-white text-black"
+          >
+            <option value="">All Locations</option>
+
+            {[...new Set(colleges.map((c) => c.location))].map(
+              (location) => (
+                <option key={location} value={location}>
+                  {location}
+                </option>
+              )
+            )}
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => {
+              setSortBy(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="border rounded-lg p-3 bg-white text-black"
+          >
+            <option value="">Sort By</option>
+            <option value="fees-low">
+              Fees: Low to High
+            </option>
+            <option value="fees-high">
+              Fees: High to Low
+            </option>
+            <option value="rating-high">
+              Rating: High to Low
+            </option>
+          </select>
+        </div>
+
+        {loading && (
+          <p className="text-center text-lg text-black">
+            Loading colleges...
+          </p>
+        )}
+
+        {!loading && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {paginatedColleges.map((college) => (
+              <div
+                key={college.id}
+                className="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-2xl transition duration-300"
+              >
+                <img
+                  src={
+                    college.imageUrl ||
+                    "https://via.placeholder.com/400x250?text=College"
+                  }
+                  alt={college.name}
+                  className="w-full h-52 object-cover"
+                />
+
+                <div className="p-5">
+                  <h2 className="text-2xl font-bold text-black mb-2">
+                    {college.name}
+                  </h2>
+
+                  <p className="text-gray-700 mb-1">
+                    📍 {college.location}
+                  </p>
+
+                  <p className="text-gray-700 mb-1">
+                    💰 ₹{college.fees.toLocaleString()}
+                  </p>
+
+                  <p className="text-gray-700 mb-3">
+                    ⭐ {college.rating}
+                  </p>
+
+                  <p className="text-gray-600 text-sm mb-4 line-clamp-3">
+                    {college.description}
+                  </p>
+
+                  <Link href={`/college/${college.id}`}>
+                    <button className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg mb-2">
+                      View Details
+                    </button>
+                  </Link>
+
+                  <Link href="/compare">
+                    <button className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg mb-2">
+                      Compare
+                    </button>
+                  </Link>
+
+                  <button
+                    onClick={() => addFavorite(college)}
+                     className="w-full bg-pink-600 hover:bg-pink-700 text-white py-2 rounded-lg"
+                    >
+                     ❤️ Save College
+                    </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {!loading && filteredColleges.length === 0 && (
+          <p className="text-center text-gray-600">
+            No colleges found.
+          </p>
+        )}
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex justify-center items-center gap-4 mt-10">
+            <button
+              onClick={() =>
+                setCurrentPage((prev) =>
+                  Math.max(prev - 1, 1)
+                )
+              }
+              disabled={currentPage === 1}
+              className="px-4 py-2 bg-gray-300 rounded-lg disabled:opacity-50"
+            >
+              Previous
+            </button>
+
+            <span className="font-semibold text-black">
+              Page {currentPage} of {totalPages}
+            </span>
+
+            <button
+              onClick={() =>
+                setCurrentPage((prev) =>
+                  Math.min(prev + 1, totalPages)
+                )
+              }
+              disabled={currentPage === totalPages}
+              className="px-4 py-2 bg-blue-600 text-white rounded-lg disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        )}
+      </section>
     </main>
   );
 }
