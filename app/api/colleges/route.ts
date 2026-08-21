@@ -14,7 +14,10 @@ export async function GET() {
     console.error("DATABASE ERROR:", error);
 
     return NextResponse.json(
-      { error: "Failed to fetch colleges" },
+      {
+        error: "Failed to fetch colleges",
+        details: error instanceof Error ? error.message : String(error),
+      },
       { status: 500 }
     );
   }
