@@ -32,21 +32,44 @@ export default function Home() {
   const [locationFilter, setLocationFilter] = useState("");
   const [sortBy, setSortBy] = useState("");
   const [loading, setLoading] = useState(true);
-
+  const [error, setError] = useState("");
+  const [favorites, setFavorites] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const collegesPerPage = 6;
 
   useEffect(() => {
     fetchColleges();
   }, []);
+  useEffect(() => {
+    const saved = localStorage.getItem("favorites");
+
+    if (saved) {
+      setFavorites(JSON.parse(saved));
+    }
+  }, []);
 
   const fetchColleges = async () => {
     try {
+      setLoading(true);
+      setError("");
+
       const response = await fetch("/api/colleges");
+
+      if (!response.ok) {
+        throw new Error("Failed to load colleges");
+      }
+
       const data = await response.json();
+
+      if (!Array.isArray(data)) {
+        throw new Error("Invalid college data");
+      }
+
       setColleges(data);
     } catch (error) {
       console.error("Error fetching colleges:", error);
+      setError("Unable to load colleges. Please try again.");
+      setColleges([]);
     } finally {
       setLoading(false);
     }
@@ -74,7 +97,22 @@ export default function Home() {
     (currentPage - 1) * collegesPerPage,
     currentPage * collegesPerPage
   );
+  const toggleFavorite = (collegeId: string) => {
+    let updatedFavorites: string[];
 
+    if (favorites.includes(collegeId)) {
+      updatedFavorites = favorites.filter((id) => id !== collegeId);
+    } else {
+      updatedFavorites = [...favorites, collegeId];
+    }
+
+    setFavorites(updatedFavorites);
+
+    localStorage.setItem(
+      "favorites",
+      JSON.stringify(updatedFavorites)
+    );
+  };
   return (
     <main className="min-h-screen bg-gray-100">
       {/* Hero Section */}
@@ -195,6 +233,18 @@ export default function Home() {
             Loading colleges...
           </p>
         )}
+        {!loading && error && (
+          <div className="bg-red-100 border border-red-400 text-red-700 p-5 rounded-lg text-center">
+            <p className="font-semibold">{error}</p>
+
+            <button
+              onClick={fetchColleges}
+              className="mt-3 bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg"
+            >
+              Try Again
+            </button>
+          </div>
+        )}
 
         {!loading && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -246,21 +296,38 @@ export default function Home() {
                   </Link>
 
                   <button
-                    onClick={() => addFavorite(college)}
-                     className="w-full bg-pink-600 hover:bg-pink-700 text-white py-2 rounded-lg"
-                    >
-                     ❤️ Save College
-                    </button>
+                    onClick={() => toggleFavorite(college.id)}
+                    className="w-full bg-pink-600 hover:bg-pink-700 text-white py-2 rounded-lg"
+                  >
+                    {favorites.includes(college.id) ? "❤️ Saved" : "❤️ Save College"}
+                  </button>
                 </div>
               </div>
             ))}
           </div>
         )}
 
-        {!loading && filteredColleges.length === 0 && (
-          <p className="text-center text-gray-600">
-            No colleges found.
-          </p>
+        {!loading && !error && filteredColleges.length === 0 && (
+          <div className="bg-white rounded-xl shadow p-8 text-center">
+            <h2 className="text-xl font-bold text-gray-800 mb-2">
+              No colleges found
+            </h2>
+
+            <p className="text-gray-600 mb-4">
+              Try changing your search or filters.
+            </p>
+
+            <button
+              onClick={() => {
+                setSearch("");
+                setLocationFilter("");
+                setSortBy("");
+              }}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg"
+            >
+              Clear Filters
+            </button>
+          </div>
         )}
 
         {/* Pagination */}
